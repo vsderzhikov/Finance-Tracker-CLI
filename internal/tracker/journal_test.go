@@ -2,8 +2,16 @@ package tracker
 
 import (
 	"errors"
+	"math"
+	"slices"
 	"testing"
+	"time"
 )
+
+var date29December = time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+var date30December = time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+
+var categoryFood = "еда"
 
 func TestJournal_Add(t *testing.T) {
 	t.Run("Добавление корректной транзакции", func(t *testing.T) {
@@ -330,4 +338,172 @@ func TestJournal_Update(t *testing.T) {
 		}
 
 	})
+}
+
+func TestJournal_List(t *testing.T) {
+
+	journal, firstID, secondID, thirdID := setupTestJournal(t)
+
+	t.Run("Получение всех транзакций", func(t *testing.T) {
+		transactions, err := journal.List(TransactionFilter{})
+
+		if err != nil {
+			t.Fatalf("Ошибка получения транзакций: %v", err)
+		}
+
+		if len(transactions) != 3 {
+			t.Fatalf("Ошибка: количество транзакций (%d) не соответствует ожидаемому (%d)", len(transactions), 3)
+		}
+
+		if transactions[0].id != secondID || transactions[1].id != firstID || transactions[2].id != thirdID {
+			t.Errorf("Ошибка сортировки: ожидаемый порядок транзакций не получен")
+		}
+	})
+
+	t.Run("Получение отфильтрованных транзакций", func(t *testing.T) {
+		transactions, err := journal.List(TransactionFilter{From: &date30December, To: &date30December, Category: &categoryFood})
+
+		if err != nil {
+			t.Fatalf("Ошибка получения транзакций: %v", err)
+		}
+
+		if len(transactions) != 1 {
+			t.Fatalf("Ошибка: количество транзакций (%d) не соответствует ожидаемому (%d)", len(transactions), 1)
+		}
+
+		if transactions[0].id != firstID {
+			t.Errorf("Ошибка: получена неправильная транзакция")
+		}
+	})
+
+	t.Run("Передача некорректного фильтра", func(t *testing.T) {
+		transactions, err := journal.List(TransactionFilter{From: &date30December, To: &date29December})
+
+		if !errors.Is(err, ErrInvalidDateRange) {
+			t.Errorf("Ошибка (%v) отличается от ожидаемой (%v)", err, ErrInvalidDateRange)
+		}
+
+		if transactions != nil {
+			t.Errorf("Ошибка: ожидался nil-срез")
+		}
+	})
+}
+
+func TestJournal_Categories(t *testing.T) {
+	journal, _, _, _ := setupTestJournal(t)
+
+	wantCategories := []string{"еда", "зарплата"}
+
+	categories := journal.Categories()
+
+	if !slices.Equal(categories, wantCategories) {
+		t.Fatalf("Ошибка: полученные категории (%v) отличаются от ожидаемых (%v)", categories, wantCategories)
+	}
+}
+
+func TestJournal_Summary(t *testing.T) {
+	t.Run("Получение отчёта", func(t *testing.T) {
+		journal, _, _, _ := setupTestJournal(t)
+
+		fourthTransaction := transactionDTO
+		fourthTransaction.TransactionType = TransactionTypeExpense
+		fourthTransaction.Category = "транспорт"
+		fourthTransaction.AmountKopecks = 30000
+
+		_, err := journal.Add(fourthTransaction)
+		if err != nil {
+			t.Fatalf("Ошибка добавления транзакции: %v", err)
+		}
+
+		wantSummary := Summary{
+			IncomeKopecks:  12000,
+			ExpenseKopecks: 54000,
+			BalanceKopecks: -42000,
+			CategoryExpenses: []CategoryExpense{
+				{Name: "транспорт", AmountKopecks: 30000},
+				{Name: "еда", AmountKopecks: 24000},
+			},
+		}
+
+		summary, err := journal.Summary(TransactionFilter{})
+
+		if err != nil {
+			t.Fatalf("Ошибка получения отчета: %v", err)
+		}
+
+		if summary.IncomeKopecks != wantSummary.IncomeKopecks ||
+			summary.ExpenseKopecks != wantSummary.ExpenseKopecks ||
+			summary.BalanceKopecks != wantSummary.BalanceKopecks ||
+			!slices.Equal(summary.CategoryExpenses, wantSummary.CategoryExpenses) {
+			t.Fatalf("Ошибка: полученный отчет (%+v) не совпадает с ожидаемым (%+v)", summary, wantSummary)
+		}
+	})
+
+	t.Run("Переполнение суммы", func(t *testing.T) {
+		journal := NewJournal()
+
+		firstTransaction := transactionDTO
+		firstTransaction.AmountKopecks = math.MaxInt64 - 100
+		_, err := journal.Add(firstTransaction)
+
+		if err != nil {
+			t.Fatalf("Ошибка добавления транзакции: %v", err)
+		}
+
+		secondTransaction := transactionDTO
+		secondTransaction.AmountKopecks = 101
+		_, err = journal.Add(secondTransaction)
+
+		if err != nil {
+			t.Fatalf("Ошибка добавления транзакции: %v", err)
+		}
+
+		summary, err := journal.Summary(TransactionFilter{})
+
+		if !errors.Is(err, ErrAmountOverflow) {
+			t.Errorf("Ошибка (%v) отличается от ожидаемой (%v)", err, ErrAmountOverflow)
+		}
+
+		if summary != nil {
+			t.Errorf("Ошибка: ожидался пустой отчет")
+		}
+	})
+}
+
+func setupTestJournal(t *testing.T) (*Journal, uint64, uint64, uint64) {
+	t.Helper()
+
+	journal := NewJournal()
+
+	firstTransaction := transactionDTO
+	firstTransaction.Date = date30December
+	firstTransaction.Category = categoryFood
+	firstTransaction.TransactionType = TransactionTypeExpense
+
+	firstID, err := journal.Add(firstTransaction)
+	if err != nil {
+		t.Fatalf("Ошибка добавления транзакции: %v", err)
+	}
+
+	secondTransaction := transactionDTO
+	secondTransaction.Date = date30December
+	secondTransaction.Category = "зарплата"
+	secondTransaction.TransactionType = TransactionTypeIncome
+
+	secondID, err := journal.Add(secondTransaction)
+	if err != nil {
+		t.Fatalf("Ошибка добавления транзакции: %v", err)
+	}
+
+	thirdTransaction := transactionDTO
+	thirdTransaction.Date = date29December
+	thirdTransaction.Category = categoryFood
+	thirdTransaction.TransactionType = TransactionTypeExpense
+
+	thirdID, err := journal.Add(thirdTransaction)
+	if err != nil {
+		t.Fatalf("Ошибка добавления транзакции: %v", err)
+	}
+
+	return journal, firstID, secondID, thirdID
 }

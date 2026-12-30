@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var testDate = time.Date(2026, 12, 29, 15, 40, 0, 0, time.UTC)
+var testDate = time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
 
 var transactionDTO = CreateTransactionDTO{
 	TransactionType: TransactionTypeExpense,

@@ -19,6 +19,15 @@ var ErrUpdateDTOIsEmpty = errors.New("нет данных на обновлен�
 
 type TransactionType string
 
+func (t TransactionType) Validate() error {
+	switch t {
+	case TransactionTypeExpense, TransactionTypeIncome:
+		return nil
+	default:
+		return ErrIncorrectType
+	}
+}
+
 const (
 	TransactionTypeIncome  TransactionType = "income"
 	TransactionTypeExpense TransactionType = "expense"
@@ -65,7 +74,7 @@ func NewTransaction(dto CreateTransactionDTO) (*Transaction, error) {
 		transactionType: dto.TransactionType,
 		amountKopecks:   dto.AmountKopecks,
 		category:        normalizeCategory(dto.Category),
-		date:            dto.Date,
+		date:            normalizeDate(dto.Date),
 		note:            dto.Note,
 	}
 
@@ -99,10 +108,8 @@ func (t Transaction) Validate() error {
 		return ErrEmptyDate
 	}
 
-	switch t.transactionType {
-	case TransactionTypeExpense, TransactionTypeIncome:
-	default:
-		return ErrIncorrectType
+	if err := t.transactionType.Validate(); err != nil {
+		return err
 	}
 
 	return nil
@@ -126,7 +133,7 @@ func (t *Transaction) update(dto UpdateTransactionDTO) error {
 	}
 
 	if dto.Date != nil {
-		t.date = *dto.Date
+		t.date = normalizeDate(*dto.Date)
 	}
 
 	if dto.Note != nil {
@@ -141,4 +148,10 @@ func normalizeCategory(category string) string {
 	category = strings.ToLower(category)
 
 	return category
+}
+
+func normalizeDate(date time.Time) time.Time {
+	year, month, day := date.Date()
+
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }

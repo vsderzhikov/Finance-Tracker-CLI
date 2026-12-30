@@ -1,6 +1,10 @@
 package tracker
 
-import "errors"
+import (
+	"cmp"
+	"errors"
+	"slices"
+)
 
 var ErrTransactionNotFound = errors.New("транзакция не найдена")
 
@@ -28,6 +32,107 @@ func (j *Journal) Add(transactionDTO CreateTransactionDTO) (uint64, error) {
 	j.nextID++
 
 	return transaction.id, nil
+}
+
+func (j *Journal) List(transactionFilter TransactionFilter) ([]Transaction, error) {
+	transactions := make([]Transaction, 0)
+
+	err := j.forEachMatching(transactionFilter, func(transaction Transaction) error {
+		transactions = append(transactions, transaction)
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	slices.SortFunc(transactions, func(a, b Transaction) int {
+		resultCmp := b.date.Compare(a.date)
+
+		if resultCmp == 0 {
+			resultCmp = cmp.Compare(b.id, a.id)
+		}
+
+		return resultCmp
+	})
+
+	return transactions, nil
+}
+
+func (j *Journal) Categories() []string {
+	categoriesSet := make(map[string]struct{})
+
+	for _, transaction := range j.transactions {
+		categoriesSet[transaction.category] = struct{}{}
+	}
+
+	categories := make([]string, 0, len(categoriesSet))
+
+	for key := range categoriesSet {
+		categories = append(categories, key)
+	}
+
+	slices.Sort(categories)
+
+	return categories
+}
+
+func (j *Journal) Summary(transactionFilter TransactionFilter) (*Summary, error) {
+	summary := Summary{}
+
+	categoryExpensesMap := make(map[string]int64)
+
+	err := j.forEachMatching(transactionFilter, func(transaction Transaction) error {
+		switch transaction.transactionType {
+		case TransactionTypeExpense:
+			expenseKopecks, err := safeAdd(summary.ExpenseKopecks, transaction.amountKopecks)
+
+			if err != nil {
+				return err
+			}
+
+			summary.ExpenseKopecks = expenseKopecks
+
+			categoryExpensesMap[transaction.category] += transaction.amountKopecks
+		case TransactionTypeIncome:
+			incomeKopecks, err := safeAdd(summary.IncomeKopecks, transaction.amountKopecks)
+
+			if err != nil {
+				return err
+			}
+
+			summary.IncomeKopecks = incomeKopecks
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	summary.BalanceKopecks = summary.IncomeKopecks - summary.ExpenseKopecks
+
+	categoryExpenses := make([]CategoryExpense, 0, len(categoryExpensesMap))
+
+	for category, amount := range categoryExpensesMap {
+		categoryExpenses = append(categoryExpenses, CategoryExpense{Name: category, AmountKopecks: amount})
+	}
+
+	slices.SortFunc(categoryExpenses, func(a, b CategoryExpense) int {
+		resultCmp := cmp.Compare(b.AmountKopecks, a.AmountKopecks)
+
+		if resultCmp == 0 {
+			resultCmp = cmp.Compare(a.Name, b.Name)
+		}
+
+		return resultCmp
+	})
+
+	summary.CategoryExpenses = categoryExpenses
+
+	return &summary, nil
 }
 
 func (j *Journal) Get(id uint64) (Transaction, error) {
@@ -64,6 +169,37 @@ func (j *Journal) Delete(id uint64) error {
 	}
 
 	delete(j.transactions, id)
+
+	return nil
+}
+
+func (j *Journal) forEachMatching(transactionFilter TransactionFilter, callback func(Transaction) error) error {
+	if transactionFilter.Category != nil {
+		category := normalizeCategory(*transactionFilter.Category)
+		transactionFilter.Category = &category
+	}
+
+	if transactionFilter.From != nil {
+		from := normalizeDate(*transactionFilter.From)
+		transactionFilter.From = &from
+	}
+
+	if transactionFilter.To != nil {
+		to := normalizeDate(*transactionFilter.To)
+		transactionFilter.To = &to
+	}
+
+	if err := transactionFilter.Validate(); err != nil {
+		return err
+	}
+
+	for _, transaction := range j.transactions {
+		if transactionFilter.Matches(transaction) {
+			if err := callback(transaction); err != nil {
+				return err
+			}
+		}
+	}
 
 	return nil
 }
