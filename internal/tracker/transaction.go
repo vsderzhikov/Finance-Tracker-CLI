@@ -15,6 +15,8 @@ var ErrMaxLengthNote = errors.New("длина комментария превы�
 var ErrEmptyCategory = errors.New("категория не должна быть пустой")
 var ErrMaxLengthCategory = errors.New("длина категории превышает 40 символов")
 
+var ErrUpdateDTOIsEmpty = errors.New("нет данных на обновление")
+
 type TransactionType string
 
 const (
@@ -28,6 +30,26 @@ const (
 	noteMaxLength     int = 300
 )
 
+type CreateTransactionDTO struct {
+	TransactionType TransactionType
+	AmountKopecks   int64
+	Category        string
+	Date            time.Time
+	Note            string
+}
+
+type UpdateTransactionDTO struct {
+	TransactionType *TransactionType
+	AmountKopecks   *int64
+	Category        *string
+	Date            *time.Time
+	Note            *string
+}
+
+func (dto UpdateTransactionDTO) isEmpty() bool {
+	return dto == UpdateTransactionDTO{}
+}
+
 type Transaction struct {
 	id              uint64
 	transactionType TransactionType
@@ -37,16 +59,14 @@ type Transaction struct {
 	note            string
 }
 
-func NewTransaction(transactionType TransactionType, amountKopecks int64, category string, date time.Time, note string) (*Transaction, error) {
-	category = strings.TrimSpace(category)
-	category = strings.ToLower(category)
+func NewTransaction(dto CreateTransactionDTO) (*Transaction, error) {
 
 	t := Transaction{
-		transactionType: transactionType,
-		amountKopecks:   amountKopecks,
-		category:        category,
-		date:            date,
-		note:            note,
+		transactionType: dto.TransactionType,
+		amountKopecks:   dto.AmountKopecks,
+		category:        normalizeCategory(dto.Category),
+		date:            dto.Date,
+		note:            dto.Note,
 	}
 
 	if err := t.Validate(); err != nil {
@@ -86,4 +106,39 @@ func (t Transaction) Validate() error {
 	}
 
 	return nil
+}
+
+func (t *Transaction) update(dto UpdateTransactionDTO) error {
+	if dto.isEmpty() {
+		return ErrUpdateDTOIsEmpty
+	}
+
+	if dto.TransactionType != nil {
+		t.transactionType = *dto.TransactionType
+	}
+
+	if dto.AmountKopecks != nil {
+		t.amountKopecks = *dto.AmountKopecks
+	}
+
+	if dto.Category != nil {
+		t.category = normalizeCategory(*dto.Category)
+	}
+
+	if dto.Date != nil {
+		t.date = *dto.Date
+	}
+
+	if dto.Note != nil {
+		t.note = *dto.Note
+	}
+
+	return t.Validate()
+}
+
+func normalizeCategory(category string) string {
+	category = strings.TrimSpace(category)
+	category = strings.ToLower(category)
+
+	return category
 }

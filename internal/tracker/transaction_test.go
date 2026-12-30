@@ -9,6 +9,14 @@ import (
 
 var testDate = time.Date(2026, 12, 29, 15, 40, 0, 0, time.UTC)
 
+var transactionDTO = CreateTransactionDTO{
+	TransactionType: TransactionTypeExpense,
+	AmountKopecks:   12000,
+	Category:        "category",
+	Date:            testDate,
+	Note:            "note",
+}
+
 func TestNewTransaction_Amount(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -23,7 +31,11 @@ func TestNewTransaction_Amount(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			transaction, err := NewTransaction(TransactionTypeIncome, test.amountKopecks, "category", testDate, "note")
+
+			dto := transactionDTO
+			dto.AmountKopecks = test.amountKopecks
+
+			transaction, err := NewTransaction(dto)
 
 			checkTransactionResult(t, transaction, test.wantErr, err)
 
@@ -52,7 +64,10 @@ func TestNewTransaction_Type(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			transaction, err := NewTransaction(test.transactionType, 12000, "category", testDate, "note")
+			dto := transactionDTO
+			dto.TransactionType = test.transactionType
+
+			transaction, err := NewTransaction(dto)
 
 			checkTransactionResult(t, transaction, test.wantErr, err)
 
@@ -87,7 +102,10 @@ func TestNewTransaction_Category(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			transaction, err := NewTransaction(TransactionTypeExpense, 12000, test.category, testDate, "note")
+			dto := transactionDTO
+			dto.Category = test.category
+
+			transaction, err := NewTransaction(dto)
 
 			checkTransactionResult(t, transaction, test.wantErr, err)
 
@@ -116,7 +134,10 @@ func TestNewTransaction_Note(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			transaction, err := NewTransaction(TransactionTypeExpense, 12000, "category", testDate, test.note)
+			dto := transactionDTO
+			dto.Note = test.note
+
+			transaction, err := NewTransaction(dto)
 
 			checkTransactionResult(t, transaction, test.wantErr, err)
 
@@ -143,7 +164,10 @@ func TestNewTransaction_Date(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			transaction, err := NewTransaction(TransactionTypeExpense, 12000, "category", test.date, "note")
+			dto := transactionDTO
+			dto.Date = test.date
+
+			transaction, err := NewTransaction(dto)
 
 			checkTransactionResult(t, transaction, test.wantErr, err)
 
