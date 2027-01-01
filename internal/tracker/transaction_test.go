@@ -43,8 +43,8 @@ func TestNewTransaction_Amount(t *testing.T) {
 				return
 			}
 
-			if transaction.amountKopecks != test.amountKopecks {
-				t.Errorf("Ошибка! Сумма переданной транзакции (%d) отличается от суммы тестовой транзакции (%d)", transaction.amountKopecks, test.amountKopecks)
+			if transaction.AmountKopecks != test.amountKopecks {
+				t.Errorf("Ошибка! Сумма переданной транзакции (%d) отличается от суммы тестовой транзакции (%d)", transaction.AmountKopecks, test.amountKopecks)
 			}
 		})
 	}
@@ -75,8 +75,8 @@ func TestNewTransaction_Type(t *testing.T) {
 				return
 			}
 
-			if transaction.transactionType != test.transactionType {
-				t.Errorf("Ошибка! Тип транзакции (%s) отличается от типа тестовой транзакции (%s)", transaction.transactionType, test.transactionType)
+			if transaction.TransactionType != test.transactionType {
+				t.Errorf("Ошибка! Тип транзакции (%s) отличается от типа тестовой транзакции (%s)", transaction.TransactionType, test.transactionType)
 			}
 		})
 	}
@@ -113,8 +113,8 @@ func TestNewTransaction_Category(t *testing.T) {
 				return
 			}
 
-			if transaction.category != test.wantCategory {
-				t.Errorf("Ошибка! Категория транзакции (%q) отличается от категории тестовой транзакции (%q)", transaction.category, test.wantCategory)
+			if transaction.Category != test.wantCategory {
+				t.Errorf("Ошибка! Категория транзакции (%q) отличается от категории тестовой транзакции (%q)", transaction.Category, test.wantCategory)
 			}
 		})
 	}
@@ -145,8 +145,8 @@ func TestNewTransaction_Note(t *testing.T) {
 				return
 			}
 
-			if transaction.note != test.note {
-				t.Errorf("Ошибка! Комментарий транзакции (%q) отличается от комментария переданной транзакции (%q)", transaction.note, test.note)
+			if transaction.Note != test.note {
+				t.Errorf("Ошибка! Комментарий транзакции (%q) отличается от комментария переданной транзакции (%q)", transaction.Note, test.note)
 			}
 		})
 	}
@@ -175,8 +175,8 @@ func TestNewTransaction_Date(t *testing.T) {
 				return
 			}
 
-			if !transaction.date.Equal(test.date) {
-				t.Errorf("Ошибка! Дата транзакции (%s) отличается от даты переданной транзакции (%s)", transaction.date, test.date)
+			if !transaction.Date.Equal(test.date) {
+				t.Errorf("Ошибка! Дата транзакции (%s) отличается от даты переданной транзакции (%s)", transaction.Date, test.date)
 			}
 		})
 	}

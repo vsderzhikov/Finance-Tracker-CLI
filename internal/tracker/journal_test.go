@@ -22,7 +22,7 @@ func TestJournal_Add(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Ошибка добавления эталонной транзакции: %v", err)
 		}
-		wantTransaction.id = 1
+		wantTransaction.ID = 1
 
 		id, err := journal.Add(transactionDTO)
 
@@ -120,8 +120,8 @@ func TestJournal_Add(t *testing.T) {
 				continue
 			}
 
-			if transaction.amountKopecks != amount {
-				t.Errorf("Ошибка: значение суммы транзакции (%d) не совпадает с ожидаемым (%d)", transaction.amountKopecks, amount)
+			if transaction.AmountKopecks != amount {
+				t.Errorf("Ошибка: значение суммы транзакции (%d) не совпадает с ожидаемым (%d)", transaction.AmountKopecks, amount)
 			}
 		}
 
@@ -194,8 +194,8 @@ func TestJournal_Get(t *testing.T) {
 			t.Fatalf("Ошибка поиска транзакции: %v", err)
 		}
 
-		if transaction.id != id {
-			t.Errorf("Полученный id (%d) отличается от ожидаемого (%d)", transaction.id, id)
+		if transaction.ID != id {
+			t.Errorf("Полученный id (%d) отличается от ожидаемого (%d)", transaction.ID, id)
 		}
 	})
 
@@ -281,8 +281,8 @@ func TestJournal_Update(t *testing.T) {
 		}
 
 		wantTransaction := beforeUpdateTransaction
-		wantTransaction.amountKopecks = amountKopecks
-		wantTransaction.note = note
+		wantTransaction.AmountKopecks = amountKopecks
+		wantTransaction.Note = note
 
 		err = journal.Update(id, dto)
 
@@ -355,7 +355,7 @@ func TestJournal_List(t *testing.T) {
 			t.Fatalf("Ошибка: количество транзакций (%d) не соответствует ожидаемому (%d)", len(transactions), 3)
 		}
 
-		if transactions[0].id != secondID || transactions[1].id != firstID || transactions[2].id != thirdID {
+		if transactions[0].ID != secondID || transactions[1].ID != firstID || transactions[2].ID != thirdID {
 			t.Errorf("Ошибка сортировки: ожидаемый порядок транзакций не получен")
 		}
 	})
@@ -371,7 +371,7 @@ func TestJournal_List(t *testing.T) {
 			t.Fatalf("Ошибка: количество транзакций (%d) не соответствует ожидаемому (%d)", len(transactions), 1)
 		}
 
-		if transactions[0].id != firstID {
+		if transactions[0].ID != firstID {
 			t.Errorf("Ошибка: получена неправильная транзакция")
 		}
 	})

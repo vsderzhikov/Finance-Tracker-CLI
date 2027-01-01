@@ -29,19 +29,19 @@ func (f TransactionFilter) Validate() error {
 }
 
 func (f TransactionFilter) Matches(transaction Transaction) bool {
-	if f.From != nil && transaction.date.Before(*f.From) {
+	if f.From != nil && transaction.Date.Before(*f.From) {
 		return false
 	}
 
-	if f.To != nil && transaction.date.After(*f.To) {
+	if f.To != nil && transaction.Date.After(*f.To) {
 		return false
 	}
 
-	if f.Category != nil && transaction.category != *f.Category {
+	if f.Category != nil && transaction.Category != *f.Category {
 		return false
 	}
 
-	if f.Type != nil && transaction.transactionType != *f.Type {
+	if f.Type != nil && transaction.TransactionType != *f.Type {
 		return false
 	}
 

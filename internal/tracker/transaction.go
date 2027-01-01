@@ -60,22 +60,22 @@ func (dto UpdateTransactionDTO) isEmpty() bool {
 }
 
 type Transaction struct {
-	id              uint64
-	transactionType TransactionType
-	amountKopecks   int64
-	category        string
-	date            time.Time
-	note            string
+	ID              uint64
+	TransactionType TransactionType
+	AmountKopecks   int64
+	Category        string
+	Date            time.Time
+	Note            string
 }
 
 func NewTransaction(dto CreateTransactionDTO) (*Transaction, error) {
 
 	t := Transaction{
-		transactionType: dto.TransactionType,
-		amountKopecks:   dto.AmountKopecks,
-		category:        normalizeCategory(dto.Category),
-		date:            normalizeDate(dto.Date),
-		note:            dto.Note,
+		TransactionType: dto.TransactionType,
+		AmountKopecks:   dto.AmountKopecks,
+		Category:        normalizeCategory(dto.Category),
+		Date:            normalizeDate(dto.Date),
+		Note:            dto.Note,
 	}
 
 	if err := t.Validate(); err != nil {
@@ -86,11 +86,11 @@ func NewTransaction(dto CreateTransactionDTO) (*Transaction, error) {
 }
 
 func (t Transaction) Validate() error {
-	if t.amountKopecks <= 0 {
+	if t.AmountKopecks <= 0 {
 		return ErrInvalidAmount
 	}
 
-	categoryLen := utf8.RuneCountInString(t.category)
+	categoryLen := utf8.RuneCountInString(t.Category)
 
 	if categoryLen < categoryMinLength {
 		return ErrEmptyCategory
@@ -100,15 +100,15 @@ func (t Transaction) Validate() error {
 		return ErrMaxLengthCategory
 	}
 
-	if utf8.RuneCountInString(t.note) > noteMaxLength {
+	if utf8.RuneCountInString(t.Note) > noteMaxLength {
 		return ErrMaxLengthNote
 	}
 
-	if t.date.IsZero() {
+	if t.Date.IsZero() {
 		return ErrEmptyDate
 	}
 
-	if err := t.transactionType.Validate(); err != nil {
+	if err := t.TransactionType.Validate(); err != nil {
 		return err
 	}
 
@@ -121,23 +121,23 @@ func (t *Transaction) update(dto UpdateTransactionDTO) error {
 	}
 
 	if dto.TransactionType != nil {
-		t.transactionType = *dto.TransactionType
+		t.TransactionType = *dto.TransactionType
 	}
 
 	if dto.AmountKopecks != nil {
-		t.amountKopecks = *dto.AmountKopecks
+		t.AmountKopecks = *dto.AmountKopecks
 	}
 
 	if dto.Category != nil {
-		t.category = normalizeCategory(*dto.Category)
+		t.Category = normalizeCategory(*dto.Category)
 	}
 
 	if dto.Date != nil {
-		t.date = normalizeDate(*dto.Date)
+		t.Date = normalizeDate(*dto.Date)
 	}
 
 	if dto.Note != nil {
-		t.note = *dto.Note
+		t.Note = *dto.Note
 	}
 
 	return t.Validate()

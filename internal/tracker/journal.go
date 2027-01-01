@@ -3,14 +3,26 @@ package tracker
 import (
 	"cmp"
 	"errors"
+	"iter"
+	"maps"
 	"slices"
 )
 
 var ErrTransactionNotFound = errors.New("транзакция не найдена")
+var ErrInvalidDTOFormat = errors.New("ошибка формата DTO")
+var ErrTransactionExists = errors.New("транзакция уже существует")
 
 type Journal struct {
 	transactions map[uint64]Transaction
 	nextID       uint64
+}
+
+func (j *Journal) Transactions() iter.Seq[Transaction] {
+	return maps.Values(j.transactions)
+}
+
+func (j *Journal) NextID() uint64 {
+	return j.nextID
 }
 
 func NewJournal() *Journal {
@@ -20,6 +32,38 @@ func NewJournal() *Journal {
 	}
 }
 
+func RestoreJournal(transactions []Transaction, nextID uint64) (*Journal, error) {
+	if nextID == 0 {
+		return nil, ErrInvalidDTOFormat
+	}
+
+	journal := NewJournal()
+	journal.nextID = nextID
+
+	for _, transaction := range transactions {
+		if transaction.ID == 0 || transaction.ID >= nextID {
+			return nil, ErrInvalidDTOFormat
+		}
+
+		_, exists := journal.transactions[transaction.ID]
+
+		if exists {
+			return nil, ErrTransactionExists
+		}
+
+		transaction.Category = normalizeCategory(transaction.Category)
+		transaction.Date = normalizeDate(transaction.Date)
+
+		if err := transaction.Validate(); err != nil {
+			return nil, err
+		}
+
+		journal.transactions[transaction.ID] = transaction
+	}
+
+	return journal, nil
+}
+
 func (j *Journal) Add(transactionDTO CreateTransactionDTO) (uint64, error) {
 	transaction, err := NewTransaction(transactionDTO)
 
@@ -27,11 +71,11 @@ func (j *Journal) Add(transactionDTO CreateTransactionDTO) (uint64, error) {
 		return 0, err
 	}
 
-	transaction.id = j.nextID
-	j.transactions[transaction.id] = *transaction
+	transaction.ID = j.nextID
+	j.transactions[transaction.ID] = *transaction
 	j.nextID++
 
-	return transaction.id, nil
+	return transaction.ID, nil
 }
 
 func (j *Journal) List(transactionFilter TransactionFilter) ([]Transaction, error) {
@@ -48,10 +92,10 @@ func (j *Journal) List(transactionFilter TransactionFilter) ([]Transaction, erro
 	}
 
 	slices.SortFunc(transactions, func(a, b Transaction) int {
-		resultCmp := b.date.Compare(a.date)
+		resultCmp := b.Date.Compare(a.Date)
 
 		if resultCmp == 0 {
-			resultCmp = cmp.Compare(b.id, a.id)
+			resultCmp = cmp.Compare(b.ID, a.ID)
 		}
 
 		return resultCmp
@@ -64,7 +108,7 @@ func (j *Journal) Categories() []string {
 	categoriesSet := make(map[string]struct{})
 
 	for _, transaction := range j.transactions {
-		categoriesSet[transaction.category] = struct{}{}
+		categoriesSet[transaction.Category] = struct{}{}
 	}
 
 	categories := make([]string, 0, len(categoriesSet))
@@ -84,9 +128,9 @@ func (j *Journal) Summary(transactionFilter TransactionFilter) (*Summary, error)
 	categoryExpensesMap := make(map[string]int64)
 
 	err := j.forEachMatching(transactionFilter, func(transaction Transaction) error {
-		switch transaction.transactionType {
+		switch transaction.TransactionType {
 		case TransactionTypeExpense:
-			expenseKopecks, err := safeAdd(summary.ExpenseKopecks, transaction.amountKopecks)
+			expenseKopecks, err := safeAdd(summary.ExpenseKopecks, transaction.AmountKopecks)
 
 			if err != nil {
 				return err
@@ -94,9 +138,9 @@ func (j *Journal) Summary(transactionFilter TransactionFilter) (*Summary, error)
 
 			summary.ExpenseKopecks = expenseKopecks
 
-			categoryExpensesMap[transaction.category] += transaction.amountKopecks
+			categoryExpensesMap[transaction.Category] += transaction.AmountKopecks
 		case TransactionTypeIncome:
-			incomeKopecks, err := safeAdd(summary.IncomeKopecks, transaction.amountKopecks)
+			incomeKopecks, err := safeAdd(summary.IncomeKopecks, transaction.AmountKopecks)
 
 			if err != nil {
 				return err
